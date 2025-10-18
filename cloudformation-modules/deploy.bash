@@ -10,28 +10,27 @@ case $BRANCH in
   *) echo "Unknown branch $BRANCH"; exit 1 ;;
 esac
 
-if [ "$ENV" = "prod" ]; then
-  AZ_COUNT=3
-  NAT_PER_AZ=true
-  PUBLIC_CIDRS="10.0.0.0/24,10.0.1.0/24,10.0.2.0/24"
-  PRIVATE_CIDRS="10.0.100.0/24,10.0.101.0/24,10.0.102.0/24"
-else
-  AZ_COUNT=2
-  NAT_PER_AZ=false
-  PUBLIC_CIDRS="10.0.0.0/24,10.0.1.0/24"
-  PRIVATE_CIDRS="10.0.100.0/24,10.0.101.0/24"
+REGION=us-east-1
+PARAM_FILE="modules/vpc/parameters/${ENV}.${REGION}.json"
+
+# Verificar que existe el archivo de parámetros
+if [ ! -f "$PARAM_FILE" ]; then
+  echo "Error: Parameter file not found: $PARAM_FILE"
+  exit 1
 fi
 
-aws configure set region us-east-1
+echo "Deploying VPC for environment: $ENV"
+echo "Using parameter file: $PARAM_FILE"
+
+aws configure set region $REGION
+
+# Convertir el JSON de parámetros al formato que espera CloudFormation
+PARAMS=$(jq -r '.Parameters | to_entries | map("\(.key)=\(.value)") | join(" ")' "$PARAM_FILE")
 
 aws cloudformation deploy \
   --stack-name acme-${ENV}-vpc \
-  --template-file modules/vpc/template.yaml \
+  --template-file modules/vpc/templates/template.yaml \
   --capabilities CAPABILITY_NAMED_IAM \
-  --parameter-overrides \
-    Project=acme Env=${ENV} VpcCidr=10.0.0.0/16 AzCount=${AZ_COUNT} \
-    PublicSubnetCidrs="${PUBLIC_CIDRS}" \
-    PrivateSubnetCidrs="${PRIVATE_CIDRS}" \
-    NatPerAz=${NAT_PER_AZ} \
-    EnableEndpointsS3Dynamo=true EnableDnsHostnames=true EnableDnsSupport=true \
-    AdditionalTags=""
+  --parameter-overrides $PARAMS
+
+echo "Deployment completed for stack: acme-${ENV}-vpc"
