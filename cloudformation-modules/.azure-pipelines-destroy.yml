@@ -1,0 +1,32 @@
+# Azure DevOps Pipeline for CloudFormation VPC Destroy
+
+trigger: none  # Manual trigger
+
+parameters:
+- name: branch
+  displayName: 'Branch to destroy (dev, qa, main)'
+  type: string
+  default: 'dev'
+  values:
+    - dev
+    - qa
+    - main
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+steps:
+- checkout: self
+
+- task: Bash@3
+  displayName: 'Destroy VPC Infrastructure'
+  inputs:
+    targetType: 'inline'
+    script: |
+      git checkout ${{ parameters.branch }}
+      chmod +x destroy.bash
+      ./destroy.bash
+  env:
+    AWS_ACCESS_KEY_ID: $(AWS_ACCESS_KEY_ID)
+    AWS_SECRET_ACCESS_KEY: $(AWS_SECRET_ACCESS_KEY)
+    AWS_DEFAULT_REGION: 'us-east-1'

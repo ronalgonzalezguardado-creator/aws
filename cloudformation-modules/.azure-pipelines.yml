@@ -1,0 +1,31 @@
+# Azure DevOps Pipeline for CloudFormation VPC Deployment
+
+trigger:
+  branches:
+    include:
+      - dev
+      - qa
+      - main
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+steps:
+- checkout: self
+
+- task: Bash@3
+  displayName: 'Deploy VPC Infrastructure'
+  inputs:
+    targetType: 'inline'
+    script: |
+      # Detectar rama desde Azure DevOps variable
+      BRANCH_NAME=$(echo $BUILD_SOURCEBRANCH | sed 's|refs/heads/||')
+      echo "Deploying from branch: $BRANCH_NAME"
+      git checkout $BRANCH_NAME
+      
+      chmod +x deploy.bash
+      ./deploy.bash
+  env:
+    AWS_ACCESS_KEY_ID: $(AWS_ACCESS_KEY_ID)
+    AWS_SECRET_ACCESS_KEY: $(AWS_SECRET_ACCESS_KEY)
+    AWS_DEFAULT_REGION: 'us-east-1'
